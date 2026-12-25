@@ -39,6 +39,7 @@ function indexJson() {
     docs: '/docs',
     endpoints: [
       'GET /health',
+      'GET /api/health',
       'GET /api/search?q=&type=tracks|users|albums|playlists&limit=&offset=',
       'GET /api/resolve?url=',
       'GET /api/track?id=',
@@ -62,7 +63,10 @@ function indexJson() {
 route('/', CDN.day, indexJson)
 route('/api', CDN.day, indexJson)
 
-route('/health', CDN.none, () => ({ ok: true, name: 'Flute', cache: cacheStats() }))
+const healthRoute = () => ({ ok: true, name: 'Flute', cache: cacheStats() })
+
+route('/health', CDN.none, healthRoute)
+route('/api/health', CDN.none, healthRoute)
 
 const SEARCH_TYPES = {
   tracks: searchTracks,
