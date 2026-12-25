@@ -9,7 +9,6 @@ import {
   getPlaylist, player
 } from './lib/soundcloud.mjs'
 import { searchLyrics, getLyrics } from './lib/lrclib.mjs'
-import { getCreator, CREATOR_ID } from './lib/lanyard.mjs'
 import { sendJson, sendHtml, sendError, sendOptions } from './lib/response.mjs'
 import { docsPage } from './lib/docs.mjs'
 import { cacheStats } from './lib/cache.mjs'
@@ -54,8 +53,7 @@ function indexJson() {
       'GET /api/playlist?id=',
       'GET /api/lyrics?track=&artist=&album=&duration=',
       'GET /api/lyrics/search?track=&artist=&album=',
-      'GET /api/player?url=|id=',
-      'GET /api/credits'
+      'GET /api/player?url=|id='
     ]
   }
 }
@@ -138,13 +136,7 @@ const routes = new Map([
   }) }],
 
   ['/api/player', { cdn: CDN.short, handler: playerRoute }],
-  ['/api/enrich', { cdn: CDN.short, handler: playerRoute }],
-
-  ['/api/credits', { cdn: CDN.short, handler: async () => ({
-    creator: await getCreator(),
-    profile: `https://discord.com/users/${CREATOR_ID}`,
-    sources: { music: 'SoundCloud', lyrics: 'lrclib', presence: 'Lanyard' }
-  }) }]
+  ['/api/enrich', { cdn: CDN.short, handler: playerRoute }]
 ])
 
 function baseUrl(req) {

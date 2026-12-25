@@ -10,13 +10,7 @@ When hosted on Vercel the root URL serves a complete interactive documentation p
 
 ## Credits
 
-Flute was created by [discord.com/users/544047377540186114](https://discord.com/users/544047377540186114)
-
-[![Discord avatar of the creator](https://cdn.discordapp.com/avatars/544047377540186114/c430d8b11fab6bb1d2f0f4fcef0f1e76.png?size=128)](https://discord.com/users/544047377540186114)
-
-The documentation page shows the creator's live Discord presence through the [Lanyard API](https://lanyard.rest), served and cached at `/api/credits`.
-
-Lyrics provided by [lrclib.net](https://lrclib.net). Music data from SoundCloud. For personal, educational and research purposes only.
+Flute was made by **Ayle**, provided by **AeroX Development**.
 
 ## Run locally
 
@@ -62,7 +56,6 @@ The repo is Vercel ready. No build step and no dependencies. Import the GitHub r
 | `/api/lyrics?track=&artist=&album=&duration=` | Plain and synced lyrics |
 | `/api/lyrics/search?track=&artist=&album=` | lrclib search |
 | `/api/player?url=,id=` | Everything a music player needs in one call |
-| `/api/credits` | Creator profile with live Discord presence via Lanyard |
 
 Artist endpoints accept a numeric `id` or a profile `url`.
 
@@ -78,7 +71,6 @@ lib/http.mjs       fetch client with retries and backoff
 lib/response.mjs   JSON, HTML, CORS and CDN cache headers
 lib/soundcloud.mjs SoundCloud data client and object shaping
 lib/lrclib.mjs     lrclib lyrics client
-lib/lanyard.mjs    Lanyard client for creator credits
 ```
 
 ## Notes
