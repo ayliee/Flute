@@ -13,8 +13,10 @@ import { sendJson, sendHtml, sendError, sendOptions } from './lib/response.mjs'
 import { docsPage } from './lib/docs.mjs'
 import { cacheStats } from './lib/cache.mjs'
 import { CDN } from './lib/config.mjs'
+import { HttpError } from './lib/errors.mjs'
 
 function clampInt(value, min, max, fallback) {
+  if (value === null || value === '') return fallback
   const n = Number(value)
   if (!Number.isFinite(n)) return fallback
   return Math.min(max, Math.max(min, Math.trunc(n)))
@@ -22,12 +24,35 @@ function clampInt(value, min, max, fallback) {
 
 function required(url, name) {
   const value = url.searchParams.get(name)
-  if (!value) throw new Error(`Missing ${name} parameter`)
+  if (!value) throw new HttpError(400, `Missing ${name} parameter`)
   return value
 }
 
+function requiredId(url) {
+  const id = required(url, 'id')
+  if (!/^\d{1,20}$/.test(id)) throw new HttpError(400, 'id must be numeric')
+  return id
+}
+
+function soundcloudUrl(value) {
+  let parsed = null
+  try { parsed = new URL(value) } catch {}
+  if (!parsed || !['http:', 'https:'].includes(parsed.protocol) || !/(^|\.)soundcloud\.com$/.test(parsed.hostname)) {
+    throw new HttpError(400, 'url must be a soundcloud.com link')
+  }
+  parsed.protocol = 'https:'
+  return parsed.href
+}
+
+function page(url) {
+  const cursor = url.searchParams.get('cursor')
+  return cursor ? cursor.slice(0, 200) : clampInt(url.searchParams.get('offset'), 0, 5000, 0)
+}
+
 function artistRef(url) {
-  return { id: url.searchParams.get('id'), url: url.searchParams.get('url') }
+  const id = url.searchParams.get('id')
+  const link = url.searchParams.get('url')
+  return { id, url: link ? soundcloudUrl(link) : null }
 }
 
 function indexJson() {
@@ -67,7 +92,10 @@ const SEARCH_TYPES = {
 
 const healthRoute = () => ({ ok: true, name: 'Flute', cache: cacheStats() })
 
-const playerRoute = (url) => player(artistRef(url))
+const playerRoute = (url) => {
+  if (url.searchParams.get('id')) return player({ id: requiredId(url) })
+  return player({ url: soundcloudUrl(required(url, 'url')) })
+}
 
 const routes = new Map([
   ['/api', { cdn: CDN.day, handler: indexJson }],
@@ -77,26 +105,26 @@ const routes = new Map([
   ['/api/search', { cdn: CDN.short * 2, handler: async (url) => {
     const q = required(url, 'q')
     const type = url.searchParams.get('type') || 'tracks'
+    if (!Object.hasOwn(SEARCH_TYPES, type)) throw new HttpError(400, 'Unknown type, use tracks, users, albums or playlists')
     const run = SEARCH_TYPES[type]
-    if (!run) throw new Error('Unknown type, use tracks, users, albums or playlists')
     const limit = clampInt(url.searchParams.get('limit'), 1, 50, 20)
     const offset = clampInt(url.searchParams.get('offset'), 0, 5000, 0)
     return { query: q, type, results: await run(q, limit, offset) }
   } }],
 
-  ['/api/resolve', { cdn: CDN.medium, handler: (url) => resolve(required(url, 'url')) }],
+  ['/api/resolve', { cdn: CDN.medium, handler: (url) => resolve(soundcloudUrl(required(url, 'url'))) }],
 
-  ['/api/track', { cdn: CDN.medium, handler: async (url) => ({ track: await getTrack(required(url, 'id')) }) }],
+  ['/api/track', { cdn: CDN.medium, handler: async (url) => ({ track: await getTrack(requiredId(url)) }) }],
 
   ['/api/track/comments', { cdn: CDN.short, handler: (url) =>
-    getTrackComments(required(url, 'id'), clampInt(url.searchParams.get('limit'), 1, 50, 20)) }],
+    getTrackComments(requiredId(url), clampInt(url.searchParams.get('limit'), 1, 50, 20), page(url)) }],
 
   ['/api/track/related', { cdn: CDN.short * 3, handler: async (url) =>
-    ({ tracks: await getRelated(required(url, 'id'), clampInt(url.searchParams.get('limit'), 1, 50, 10)) }) }],
+    ({ tracks: await getRelated(requiredId(url), clampInt(url.searchParams.get('limit'), 1, 50, 10)) }) }],
 
-  ['/api/stream', { cdn: CDN.short, handler: async (url) => ({ stream: await getStream(required(url, 'id')) }) }],
+  ['/api/stream', { cdn: CDN.short, handler: async (url) => ({ stream: await getStream(requiredId(url)) }) }],
 
-  ['/api/waveform', { cdn: CDN.day, handler: (url) => getWaveform(required(url, 'id')) }],
+  ['/api/waveform', { cdn: CDN.day, handler: (url) => getWaveform(requiredId(url)) }],
 
   ['/api/artist', { cdn: CDN.long, handler: async (url) =>
     ({ artist: await getArtist(await artistId(artistRef(url))) }) }],
@@ -104,7 +132,7 @@ const routes = new Map([
   ['/api/artist/tracks', { cdn: CDN.medium, handler: async (url) =>
     getArtistTracks(await artistId(artistRef(url)),
       clampInt(url.searchParams.get('limit'), 1, 50, 20),
-      clampInt(url.searchParams.get('offset'), 0, 5000, 0)) }],
+      page(url)) }],
 
   ['/api/artist/top', { cdn: CDN.medium, handler: async (url) =>
     ({ tracks: await getArtistTopTracks(await artistId(artistRef(url)),
@@ -113,12 +141,12 @@ const routes = new Map([
   ['/api/artist/playlists', { cdn: CDN.medium, handler: async (url) =>
     getArtistPlaylists(await artistId(artistRef(url)),
       clampInt(url.searchParams.get('limit'), 1, 50, 20),
-      clampInt(url.searchParams.get('offset'), 0, 5000, 0)) }],
+      page(url)) }],
 
   ['/api/artist/likes', { cdn: CDN.short * 3, handler: async (url) =>
-    getArtistLikes(await artistId(artistRef(url)), clampInt(url.searchParams.get('limit'), 1, 50, 20)) }],
+    getArtistLikes(await artistId(artistRef(url)), clampInt(url.searchParams.get('limit'), 1, 50, 20), page(url)) }],
 
-  ['/api/playlist', { cdn: CDN.medium, handler: async (url) => ({ playlist: await getPlaylist(required(url, 'id')) }) }],
+  ['/api/playlist', { cdn: CDN.medium, handler: async (url) => ({ playlist: await getPlaylist(requiredId(url)) }) }],
 
   ['/api/lyrics', { cdn: CDN.day, handler: (url) => getLyrics({
     track: required(url, 'track'),
@@ -129,7 +157,7 @@ const routes = new Map([
 
   ['/api/lyrics/search', { cdn: CDN.long, handler: async (url) => ({
     lyrics: await searchLyrics({
-      track: url.searchParams.get('track'),
+      track: required(url, 'track'),
       artist: url.searchParams.get('artist'),
       album: url.searchParams.get('album')
     })
@@ -140,22 +168,45 @@ const routes = new Map([
 ])
 
 function baseUrl(req) {
-  const proto = req.headers['x-forwarded-proto'] || 'http'
-  return `${proto}://${req.headers.host || 'localhost'}`
+  if (process.env.PUBLIC_URL) return process.env.PUBLIC_URL.replace(/\/+$/, '')
+  const forwarded = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim()
+  const proto = forwarded === 'https' ? 'https' : 'http'
+  const host = String(req.headers.host || '')
+  return `${proto}://${/^[a-z0-9.-]+(:\d+)?$/i.test(host) ? host : 'localhost'}`
+}
+
+function describe(err) {
+  if (err.expose) return [err.status, err.message]
+  if (err.status === 404) return [404, 'Not found']
+  if (err.status === 429) return [429, 'Upstream rate limit, try again shortly']
+  if (err.name === 'TimeoutError') return [504, 'Upstream timed out']
+  if (err.status || err.name === 'SyntaxError' || err.message === 'fetch failed') return [502, 'Upstream request failed']
+  return [500, 'Internal error']
+}
+
+function cdnFor(data, fallback) {
+  if (data?.partial) return 60
+  if (data?.found === false) return CDN.short
+  return fallback
 }
 
 export async function handler(req, res) {
-  const url = new URL(req.url, 'http://localhost')
   try {
     if (req.method === 'OPTIONS') return sendOptions(res)
-    if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/docs')) {
+    if (req.method !== 'GET' && req.method !== 'HEAD') return sendError(res, 'Method not allowed', 405)
+    // Prefixing the origin keeps paths like // from being read as a hostname
+    const url = new URL(`http://localhost${req.url.startsWith('/') ? req.url : '/'}`)
+    if (url.pathname === '/' || url.pathname === '/docs') {
       return sendHtml(res, docsPage(baseUrl(req)), 200, CDN.medium)
     }
-    const entry = req.method === 'GET' ? routes.get(url.pathname) : null
+    const entry = routes.get(url.pathname)
     if (!entry) return sendError(res, 'Route not found', 404)
-    sendJson(res, await entry.handler(url), 200, entry.cdn)
+    const data = await entry.handler(url)
+    sendJson(res, data, 200, cdnFor(data, entry.cdn))
   } catch (err) {
-    sendError(res, err.message || 'Unexpected error', err.status === 404 ? 404 : 500)
+    const [status, message] = describe(err)
+    if (status >= 500) console.error(req.method, req.url, err)
+    sendError(res, message, status)
   }
 }
 

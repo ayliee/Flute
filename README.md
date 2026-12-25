@@ -27,7 +27,7 @@ The repo is Vercel ready. No build step and no dependencies. Import the GitHub r
 ## Caching and rate limits
 
 - Every response carries `cache-control` with `s-maxage` and `stale-while-revalidate`, plus `vercel-cdn-cache-control`. On Vercel the edge CDN serves repeat requests without ever invoking the function.
-- An in memory TTL cache holds results per warm instance, with a size cap and request coalescing so identical concurrent requests trigger a single upstream call.
+- An in memory TTL cache holds results per warm instance, with LRU eviction, a size cap and request coalescing so identical concurrent requests trigger a single upstream call.
 - Outbound calls are paced with small randomized gaps, retry with backoff on 429 and server errors, and use a stable browser identity per instance.
 - The SoundCloud client id is scraped once, cached for an hour, and refreshed automatically when rejected.
 - Stream URLs are signed and expire after roughly an hour, so stream and player responses use short cache lifetimes on purpose.
@@ -43,21 +43,21 @@ The repo is Vercel ready. No build step and no dependencies. Import the GitHub r
 | `/api/search?q=&type=tracks,users,albums,playlists&limit=&offset=` | Search SoundCloud |
 | `/api/resolve?url=` | Resolve any SoundCloud URL to track, artist or playlist |
 | `/api/track?id=` | Full track details |
-| `/api/track/comments?id=&limit=` | Track comments |
+| `/api/track/comments?id=&limit=&cursor=` | Track comments |
 | `/api/track/related?id=&limit=` | Related tracks |
 | `/api/stream?id=` | Stream URL plus all available transcodings |
 | `/api/waveform?id=` | Waveform samples for rendering |
 | `/api/artist?id=,url=` | Full artist profile |
-| `/api/artist/tracks?id=,url=&limit=&offset=` | Artist uploads |
+| `/api/artist/tracks?id=,url=&limit=&cursor=` | Artist uploads |
 | `/api/artist/top?id=,url=&limit=` | Artist top tracks |
-| `/api/artist/playlists?id=,url=&limit=&offset=` | Albums and playlists split apart |
-| `/api/artist/likes?id=,url=&limit=` | Artist likes |
+| `/api/artist/playlists?id=,url=&limit=&cursor=` | Albums and playlists split apart |
+| `/api/artist/likes?id=,url=&limit=&cursor=` | Artist likes |
 | `/api/playlist?id=` | Full album or playlist with tracks |
 | `/api/lyrics?track=&artist=&album=&duration=` | Plain and synced lyrics |
-| `/api/lyrics/search?track=&artist=&album=` | lrclib search |
+| `/api/lyrics/search?track=&artist=&album=` | lrclib search, track is required |
 | `/api/player?url=,id=` | Everything a music player needs in one call |
 
-Artist endpoints accept a numeric `id` or a profile `url`.
+Artist endpoints accept a numeric `id` or a profile `url`. List endpoints return a `cursor` for the next page, pass it back as `cursor=` until it is `null`. Stream responses carry `preview: true` when only a short clip is available, and player responses list any failed part under `errors`.
 
 ## Structure
 
@@ -71,7 +71,12 @@ lib/http.mjs       fetch client with retries and backoff
 lib/response.mjs   JSON, HTML, CORS and CDN cache headers
 lib/soundcloud.mjs SoundCloud data client and object shaping
 lib/lrclib.mjs     lrclib lyrics client
+lib/errors.mjs     errors that are safe to show to API callers
 ```
+
+## Errors
+
+Failures return `{ "error": "message" }` with a meaningful status: 400 for bad input, 403 for DRM streams, 404 when something does not exist, 405 for unsupported methods, 429 and 502 and 504 for upstream trouble, 500 for anything unexpected.
 
 ## Notes
 
