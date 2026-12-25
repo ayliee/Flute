@@ -21,21 +21,14 @@ Lyrics provided by [lrclib.net](https://lrclib.net). Music data from SoundCloud.
 ## Run locally
 
 ```
-node server.js
+node server.mjs
 ```
 
-Set the port with `PORT=8080 node server.js`. Open http://localhost:3000 in a browser for the docs page.
+Set the port with `PORT=8080 node server.mjs`. Open http://localhost:3000 in a browser for the docs page.
 
 ## Deploy to Vercel
 
-The repo is Vercel ready. No build step and no dependencies.
-
-```
-npm i -g vercel
-vercel --prod
-```
-
-Or import the GitHub repo at vercel.com. Vercel detects `vercel.json` and the `api/index.js` function automatically. Once deployed, the root URL shows the full documentation page.
+The repo is Vercel ready. No build step and no dependencies. Import the GitHub repo at vercel.com and choose **node** as the Framework Preset. `server.mjs` is detected as the server entrypoint and every request is routed to it, so the root URL immediately shows the full documentation page. That is exactly how the live instance at [flute-api.vercel.app](https://flute-api.vercel.app) runs.
 
 ## Caching and rate limits
 
@@ -76,17 +69,16 @@ Artist endpoints accept a numeric `id` or a profile `url`.
 ## Structure
 
 ```
-server.js          route table, request handler, docs page routing, local listener
-api/index.js       Vercel serverless entrypoint
-lib/docs.js        self contained documentation page
-lib/config.js      cache lifetimes
-lib/cache.js       TTL cache with coalescing and size cap
-lib/stealth.js     browser identity and request pacing
-lib/http.js        fetch client with retries and backoff
-lib/response.js    JSON, HTML, CORS and CDN cache headers
-lib/soundcloud.js  SoundCloud data client and object shaping
-lib/lrclib.js      lrclib lyrics client
-lib/lanyard.js     Lanyard client for creator credits
+server.mjs         route table, request handler, docs page routing, listens on PORT
+lib/docs.mjs       self contained documentation page
+lib/config.mjs     cache lifetimes
+lib/cache.mjs      TTL cache with coalescing and size cap
+lib/stealth.mjs    browser identity and request pacing
+lib/http.mjs       fetch client with retries and backoff
+lib/response.mjs   JSON, HTML, CORS and CDN cache headers
+lib/soundcloud.mjs SoundCloud data client and object shaping
+lib/lrclib.mjs     lrclib lyrics client
+lib/lanyard.mjs    Lanyard client for creator credits
 ```
 
 ## Notes
