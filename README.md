@@ -12,7 +12,9 @@ When hosted on Vercel the root URL serves a complete interactive documentation p
 
 Flute was created by [discord.com/users/544047377540186114](https://discord.com/users/544047377540186114)
 
-[![Discord profile](https://discord.c99.nl/widget/theme-4/544047377540186114.png)](https://discord.com/users/544047377540186114)
+[![Discord avatar of the creator](https://cdn.discordapp.com/avatars/544047377540186114/c430d8b11fab6bb1d2f0f4fcef0f1e76.png?size=128)](https://discord.com/users/544047377540186114)
+
+The documentation page shows the creator's live Discord presence through the [Lanyard API](https://lanyard.rest), served and cached at `/api/credits`.
 
 Lyrics provided by [lrclib.net](https://lrclib.net). Music data from SoundCloud. For personal, educational and research purposes only.
 
@@ -67,6 +69,7 @@ Or import the GitHub repo at vercel.com. Vercel detects `vercel.json` and the `a
 | `/api/lyrics?track=&artist=&album=&duration=` | Plain and synced lyrics |
 | `/api/lyrics/search?track=&artist=&album=` | lrclib search |
 | `/api/player?url=,id=` | Everything a music player needs in one call |
+| `/api/credits` | Creator profile with live Discord presence via Lanyard |
 
 Artist endpoints accept a numeric `id` or a profile `url`.
 
@@ -83,6 +86,7 @@ lib/http.js        fetch client with retries and backoff
 lib/response.js    JSON, HTML, CORS and CDN cache headers
 lib/soundcloud.js  SoundCloud data client and object shaping
 lib/lrclib.js      lrclib lyrics client
+lib/lanyard.js     Lanyard client for creator credits
 ```
 
 ## Notes

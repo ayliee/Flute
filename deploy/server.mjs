@@ -9,6 +9,7 @@ import {
   getPlaylist, player
 } from './lib/soundcloud.mjs'
 import { searchLyrics, getLyrics } from './lib/lrclib.mjs'
+import { getCreator, CREATOR_ID } from './lib/lanyard.mjs'
 import { sendJson, sendHtml, sendError, sendOptions } from './lib/response.mjs'
 import { docsPage } from './lib/docs.mjs'
 import { cacheStats } from './lib/cache.mjs'
@@ -26,10 +27,8 @@ function required(url, name) {
   return value
 }
 
-const routes = new Map()
-
-function route(path, cdn, handler) {
-  routes.set(path, { cdn, handler })
+function artistRef(url) {
+  return { id: url.searchParams.get('id'), url: url.searchParams.get('url') }
 }
 
 function indexJson() {
@@ -55,18 +54,11 @@ function indexJson() {
       'GET /api/playlist?id=',
       'GET /api/lyrics?track=&artist=&album=&duration=',
       'GET /api/lyrics/search?track=&artist=&album=',
-      'GET /api/player?url=|id='
+      'GET /api/player?url=|id=',
+      'GET /api/credits'
     ]
   }
 }
-
-route('/', CDN.day, indexJson)
-route('/api', CDN.day, indexJson)
-
-const healthRoute = () => ({ ok: true, name: 'Flute', cache: cacheStats() })
-
-route('/health', CDN.none, healthRoute)
-route('/api/health', CDN.none, healthRoute)
 
 const SEARCH_TYPES = {
   tracks: searchTracks,
@@ -75,102 +67,85 @@ const SEARCH_TYPES = {
   playlists: searchPlaylists
 }
 
-route('/api/search', CDN.short * 2, async (url) => {
-  const q = required(url, 'q')
-  const type = url.searchParams.get('type') || 'tracks'
-  const run = SEARCH_TYPES[type]
-  if (!run) throw new Error('Unknown type, use tracks, users, albums or playlists')
-  const limit = clampInt(url.searchParams.get('limit'), 1, 50, 20)
-  const offset = clampInt(url.searchParams.get('offset'), 0, 5000, 0)
-  return { query: q, type, results: await run(q, limit, offset) }
-})
+const healthRoute = () => ({ ok: true, name: 'Flute', cache: cacheStats() })
 
-route('/api/resolve', CDN.medium, async (url) => {
-  return resolve(required(url, 'url'))
-})
+const playerRoute = (url) => player(artistRef(url))
 
-route('/api/track', CDN.medium, async (url) => {
-  return { track: await getTrack(required(url, 'id')) }
-})
+const routes = new Map([
+  ['/api', { cdn: CDN.day, handler: indexJson }],
+  ['/health', { cdn: CDN.none, handler: healthRoute }],
+  ['/api/health', { cdn: CDN.none, handler: healthRoute }],
 
-route('/api/track/comments', CDN.short, async (url) => {
-  const limit = clampInt(url.searchParams.get('limit'), 1, 50, 20)
-  return getTrackComments(required(url, 'id'), limit)
-})
+  ['/api/search', { cdn: CDN.short * 2, handler: async (url) => {
+    const q = required(url, 'q')
+    const type = url.searchParams.get('type') || 'tracks'
+    const run = SEARCH_TYPES[type]
+    if (!run) throw new Error('Unknown type, use tracks, users, albums or playlists')
+    const limit = clampInt(url.searchParams.get('limit'), 1, 50, 20)
+    const offset = clampInt(url.searchParams.get('offset'), 0, 5000, 0)
+    return { query: q, type, results: await run(q, limit, offset) }
+  } }],
 
-route('/api/track/related', CDN.short * 3, async (url) => {
-  const limit = clampInt(url.searchParams.get('limit'), 1, 50, 10)
-  return { tracks: await getRelated(required(url, 'id'), limit) }
-})
+  ['/api/resolve', { cdn: CDN.medium, handler: (url) => resolve(required(url, 'url')) }],
 
-route('/api/stream', CDN.short, async (url) => {
-  return { stream: await getStream(required(url, 'id')) }
-})
+  ['/api/track', { cdn: CDN.medium, handler: async (url) => ({ track: await getTrack(required(url, 'id')) }) }],
 
-route('/api/waveform', CDN.day, async (url) => {
-  return getWaveform(required(url, 'id'))
-})
+  ['/api/track/comments', { cdn: CDN.short, handler: (url) =>
+    getTrackComments(required(url, 'id'), clampInt(url.searchParams.get('limit'), 1, 50, 20)) }],
 
-route('/api/artist', CDN.long, async (url) => {
-  const id = await artistId({ id: url.searchParams.get('id'), url: url.searchParams.get('url') })
-  return { artist: await getArtist(id) }
-})
+  ['/api/track/related', { cdn: CDN.short * 3, handler: async (url) =>
+    ({ tracks: await getRelated(required(url, 'id'), clampInt(url.searchParams.get('limit'), 1, 50, 10)) }) }],
 
-route('/api/artist/tracks', CDN.medium, async (url) => {
-  const id = await artistId({ id: url.searchParams.get('id'), url: url.searchParams.get('url') })
-  const limit = clampInt(url.searchParams.get('limit'), 1, 50, 20)
-  const offset = clampInt(url.searchParams.get('offset'), 0, 5000, 0)
-  return getArtistTracks(id, limit, offset)
-})
+  ['/api/stream', { cdn: CDN.short, handler: async (url) => ({ stream: await getStream(required(url, 'id')) }) }],
 
-route('/api/artist/top', CDN.medium, async (url) => {
-  const id = await artistId({ id: url.searchParams.get('id'), url: url.searchParams.get('url') })
-  const limit = clampInt(url.searchParams.get('limit'), 1, 50, 10)
-  return { tracks: await getArtistTopTracks(id, limit) }
-})
+  ['/api/waveform', { cdn: CDN.day, handler: (url) => getWaveform(required(url, 'id')) }],
 
-route('/api/artist/playlists', CDN.medium, async (url) => {
-  const id = await artistId({ id: url.searchParams.get('id'), url: url.searchParams.get('url') })
-  const limit = clampInt(url.searchParams.get('limit'), 1, 50, 20)
-  const offset = clampInt(url.searchParams.get('offset'), 0, 5000, 0)
-  return getArtistPlaylists(id, limit, offset)
-})
+  ['/api/artist', { cdn: CDN.long, handler: async (url) =>
+    ({ artist: await getArtist(await artistId(artistRef(url))) }) }],
 
-route('/api/artist/likes', CDN.short * 3, async (url) => {
-  const id = await artistId({ id: url.searchParams.get('id'), url: url.searchParams.get('url') })
-  const limit = clampInt(url.searchParams.get('limit'), 1, 50, 20)
-  return getArtistLikes(id, limit)
-})
+  ['/api/artist/tracks', { cdn: CDN.medium, handler: async (url) =>
+    getArtistTracks(await artistId(artistRef(url)),
+      clampInt(url.searchParams.get('limit'), 1, 50, 20),
+      clampInt(url.searchParams.get('offset'), 0, 5000, 0)) }],
 
-route('/api/playlist', CDN.medium, async (url) => {
-  return { playlist: await getPlaylist(required(url, 'id')) }
-})
+  ['/api/artist/top', { cdn: CDN.medium, handler: async (url) =>
+    ({ tracks: await getArtistTopTracks(await artistId(artistRef(url)),
+      clampInt(url.searchParams.get('limit'), 1, 50, 10)) }) }],
 
-route('/api/lyrics', CDN.day, async (url) => {
-  return getLyrics({
+  ['/api/artist/playlists', { cdn: CDN.medium, handler: async (url) =>
+    getArtistPlaylists(await artistId(artistRef(url)),
+      clampInt(url.searchParams.get('limit'), 1, 50, 20),
+      clampInt(url.searchParams.get('offset'), 0, 5000, 0)) }],
+
+  ['/api/artist/likes', { cdn: CDN.short * 3, handler: async (url) =>
+    getArtistLikes(await artistId(artistRef(url)), clampInt(url.searchParams.get('limit'), 1, 50, 20)) }],
+
+  ['/api/playlist', { cdn: CDN.medium, handler: async (url) => ({ playlist: await getPlaylist(required(url, 'id')) }) }],
+
+  ['/api/lyrics', { cdn: CDN.day, handler: (url) => getLyrics({
     track: required(url, 'track'),
     artist: required(url, 'artist'),
     album: url.searchParams.get('album'),
     duration: url.searchParams.get('duration')
-  })
-})
+  }) }],
 
-route('/api/lyrics/search', CDN.long, async (url) => {
-  return {
+  ['/api/lyrics/search', { cdn: CDN.long, handler: async (url) => ({
     lyrics: await searchLyrics({
       track: url.searchParams.get('track'),
       artist: url.searchParams.get('artist'),
       album: url.searchParams.get('album')
     })
-  }
-})
+  }) }],
 
-async function playerRoute(url) {
-  return player({ url: url.searchParams.get('url'), id: url.searchParams.get('id') })
-}
+  ['/api/player', { cdn: CDN.short, handler: playerRoute }],
+  ['/api/enrich', { cdn: CDN.short, handler: playerRoute }],
 
-route('/api/player', CDN.short, playerRoute)
-route('/api/enrich', CDN.short, playerRoute)
+  ['/api/credits', { cdn: CDN.short, handler: async () => ({
+    creator: await getCreator(),
+    profile: `https://discord.com/users/${CREATOR_ID}`,
+    sources: { music: 'SoundCloud', lyrics: 'lrclib', presence: 'Lanyard' }
+  }) }]
+])
 
 function baseUrl(req) {
   const proto = req.headers['x-forwarded-proto'] || 'http'
@@ -181,14 +156,12 @@ export async function handler(req, res) {
   const url = new URL(req.url, 'http://localhost')
   try {
     if (req.method === 'OPTIONS') return sendOptions(res)
-    const isDocs = url.pathname === '/' || url.pathname === '/docs'
-    if (req.method === 'GET' && isDocs) {
+    if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/docs')) {
       return sendHtml(res, docsPage(baseUrl(req)), 200, CDN.medium)
     }
     const entry = req.method === 'GET' ? routes.get(url.pathname) : null
     if (!entry) return sendError(res, 'Route not found', 404)
-    const result = await entry.handler(url)
-    sendJson(res, result, 200, entry.cdn)
+    sendJson(res, await entry.handler(url), 200, entry.cdn)
   } catch (err) {
     sendError(res, err.message || 'Unexpected error', err.status === 404 ? 404 : 500)
   }

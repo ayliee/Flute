@@ -13,12 +13,12 @@ export const TTL = {
   waveform: 86_400_000,
   lyrics: 86_400_000,
   lyricsMiss: 600_000,
-  lyricsSearch: 3_600_000
+  lyricsSearch: 3_600_000,
+  credits: 300_000
 }
 
 export const CDN = {
   none: 0,
-  tiny: 120,
   short: 300,
   medium: 1800,
   long: 21600,
