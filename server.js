@@ -9,7 +9,8 @@ import {
   getPlaylist, player
 } from './lib/soundcloud.js'
 import { searchLyrics, getLyrics } from './lib/lrclib.js'
-import { sendJson, sendError, sendOptions } from './lib/response.js'
+import { sendJson, sendHtml, sendError, sendOptions } from './lib/response.js'
+import { docsPage } from './lib/docs.js'
 import { cacheStats } from './lib/cache.js'
 import { CDN } from './lib/config.js'
 
@@ -31,30 +32,37 @@ function route(path, cdn, handler) {
   routes.set(path, { cdn, handler })
 }
 
-route('/', CDN.day, () => ({
-  name: 'SoundCloud Lyrics API',
-  endpoints: [
-    'GET /health',
-    'GET /api/search?q=&type=tracks|users|albums|playlists&limit=&offset=',
-    'GET /api/resolve?url=',
-    'GET /api/track?id=',
-    'GET /api/track/comments?id=&limit=',
-    'GET /api/track/related?id=&limit=',
-    'GET /api/stream?id=',
-    'GET /api/waveform?id=',
-    'GET /api/artist?id=|url=',
-    'GET /api/artist/tracks?id=|url=&limit=&offset=',
-    'GET /api/artist/top?id=|url=&limit=',
-    'GET /api/artist/playlists?id=|url=&limit=&offset=',
-    'GET /api/artist/likes?id=|url=&limit=',
-    'GET /api/playlist?id=',
-    'GET /api/lyrics?track=&artist=&album=&duration=',
-    'GET /api/lyrics/search?track=&artist=&album=',
-    'GET /api/player?url=|id='
-  ]
-}))
+function indexJson() {
+  return {
+    name: 'Flute',
+    description: 'SoundCloud music API with live and synced lyrics',
+    docs: '/docs',
+    endpoints: [
+      'GET /health',
+      'GET /api/search?q=&type=tracks|users|albums|playlists&limit=&offset=',
+      'GET /api/resolve?url=',
+      'GET /api/track?id=',
+      'GET /api/track/comments?id=&limit=',
+      'GET /api/track/related?id=&limit=',
+      'GET /api/stream?id=',
+      'GET /api/waveform?id=',
+      'GET /api/artist?id=|url=',
+      'GET /api/artist/tracks?id=|url=&limit=&offset=',
+      'GET /api/artist/top?id=|url=&limit=',
+      'GET /api/artist/playlists?id=|url=&limit=&offset=',
+      'GET /api/artist/likes?id=|url=&limit=',
+      'GET /api/playlist?id=',
+      'GET /api/lyrics?track=&artist=&album=&duration=',
+      'GET /api/lyrics/search?track=&artist=&album=',
+      'GET /api/player?url=|id='
+    ]
+  }
+}
 
-route('/health', CDN.none, () => ({ ok: true, cache: cacheStats() }))
+route('/', CDN.day, indexJson)
+route('/api', CDN.day, indexJson)
+
+route('/health', CDN.none, () => ({ ok: true, name: 'Flute', cache: cacheStats() }))
 
 const SEARCH_TYPES = {
   tracks: searchTracks,
@@ -160,10 +168,23 @@ async function playerRoute(url) {
 route('/api/player', CDN.short, playerRoute)
 route('/api/enrich', CDN.short, playerRoute)
 
+function baseUrl(req) {
+  const proto = req.headers['x-forwarded-proto'] || 'http'
+  return `${proto}://${req.headers.host || 'localhost'}`
+}
+
 export async function handler(req, res) {
   const url = new URL(req.url, 'http://localhost')
   try {
     if (req.method === 'OPTIONS') return sendOptions(res)
+    const wantsHtml = /text\/html/.test(req.headers.accept ?? '')
+    const isDocs = url.pathname === '/' || url.pathname === '/docs'
+    if (req.method === 'GET' && isDocs && wantsHtml) {
+      return sendHtml(res, docsPage(baseUrl(req)), 200, CDN.medium)
+    }
+    if (req.method === 'GET' && url.pathname === '/docs') {
+      return sendJson(res, indexJson(), 200, CDN.day)
+    }
     const entry = req.method === 'GET' ? routes.get(url.pathname) : null
     if (!entry) return sendError(res, 'Route not found', 404)
     const result = await entry.handler(url)

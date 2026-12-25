@@ -1,8 +1,8 @@
 {
-  "name": "soundcloud-lyrics-api",
+  "name": "flute",
   "version": "1.0.0",
   "type": "module",
-  "description": "SoundCloud music scraper with lrclib live and synced lyrics",
+  "description": "Flute, a SoundCloud music API with live and synced lyrics",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

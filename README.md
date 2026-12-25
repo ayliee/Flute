@@ -1,9 +1,18 @@
-# SoundCloud Lyrics API
+# Flute
 
-A dependency-free Node.js API that scrapes music from SoundCloud and pulls
-live (plain) and synced (LRC) lyrics from lrclib. Built only with Node's
-built-in modules and the global fetch, no npm packages required. Runs
-locally and deploys to Vercel as a serverless function.
+> Free SoundCloud music API with live and synced lyrics. Pure JavaScript, zero dependencies, Vercel ready.
+
+Flute scrapes SoundCloud for tracks, artists, albums and playlists, resolves playable stream URLs and waveforms, and attaches plain and time synced LRC lyrics from lrclib. One call to `/api/player` returns everything a music player needs. Open CORS, no API key, cached at the edge.
+
+When hosted on Vercel the root URL serves a complete interactive documentation page with integration guides for web apps, Discord bots, Python and anything else.
+
+## Credits
+
+Flute was created by [discord.com/users/544047377540186114](https://discord.com/users/544047377540186114)
+
+[![Discord profile](https://discord.c99.nl/widget/theme-4/544047377540186114.png)](https://discord.com/users/544047377540186114)
+
+Lyrics provided by [lrclib.net](https://lrclib.net). Music data from SoundCloud. For personal, educational and research purposes only.
 
 ## Run locally
 
@@ -11,47 +20,33 @@ locally and deploys to Vercel as a serverless function.
 node server.js
 ```
 
-Set the port with `PORT=8080 node server.js`.
+Set the port with `PORT=8080 node server.js`. Open http://localhost:3000 in a browser for the docs page.
 
 ## Deploy to Vercel
 
 The repo is Vercel ready. No build step and no dependencies.
 
-With the Vercel CLI:
-
 ```
 npm i -g vercel
-vercel
 vercel --prod
 ```
 
-Or push the folder to GitHub and import it at vercel.com. Vercel detects
-`vercel.json` and the `api/index.js` function automatically.
+Or import the GitHub repo at vercel.com. Vercel detects `vercel.json` and the `api/index.js` function automatically. Once deployed, the root URL shows the full documentation page.
 
 ## Caching and rate limits
 
-The API is built to stay fast and light on upstream traffic.
-
-- Every response carries `cache-control` with `s-maxage` and
-  `stale-while-revalidate`, plus `vercel-cdn-cache-control`. On Vercel the
-  edge CDN serves repeat requests without ever invoking the function.
-- An in memory TTL cache holds SoundCloud and lrclib results per warm
-  instance, with a size cap and request coalescing so identical concurrent
-  requests trigger a single upstream call.
-- Outbound calls are paced with small randomized gaps, retry with backoff
-  on 429 and server errors, and use a stable browser identity per instance
-  including realistic headers and an anonymous session cookie.
-- The SoundCloud client id is scraped once, cached for an hour, and
-  refreshed automatically when rejected.
-
-Stream URLs are signed and expire after roughly an hour, so stream and
-player responses use short cache lifetimes on purpose.
+- Every response carries `cache-control` with `s-maxage` and `stale-while-revalidate`, plus `vercel-cdn-cache-control`. On Vercel the edge CDN serves repeat requests without ever invoking the function.
+- An in memory TTL cache holds results per warm instance, with a size cap and request coalescing so identical concurrent requests trigger a single upstream call.
+- Outbound calls are paced with small randomized gaps, retry with backoff on 429 and server errors, and use a stable browser identity per instance.
+- The SoundCloud client id is scraped once, cached for an hour, and refreshed automatically when rejected.
+- Stream URLs are signed and expire after roughly an hour, so stream and player responses use short cache lifetimes on purpose.
 
 ## Endpoints
 
 | Path | Purpose |
 | ---- | ------- |
-| `/` | List all endpoints |
+| `/` | Interactive documentation page in browsers, JSON index otherwise |
+| `/docs` | Documentation page |
 | `/health` | Health check with cache stats |
 | `/api/search?q=&type=tracks,users,albums,playlists&limit=&offset=` | Search SoundCloud |
 | `/api/resolve?url=` | Resolve any SoundCloud URL to track, artist or playlist |
@@ -70,22 +65,19 @@ player responses use short cache lifetimes on purpose.
 | `/api/lyrics/search?track=&artist=&album=` | lrclib search |
 | `/api/player?url=,id=` | Everything a music player needs in one call |
 
-The player endpoint returns track details, artist profile, stream, waveform,
-lyrics and related tracks together. Parts that fail come back as null so one
-weak link never breaks the payload.
-
 Artist endpoints accept a numeric `id` or a profile `url`.
 
 ## Structure
 
 ```
-server.js          route table, request handler, local listener
+server.js          route table, request handler, content negotiation, local listener
 api/index.js       Vercel serverless entrypoint
+lib/docs.js        self contained documentation page
 lib/config.js      cache lifetimes
 lib/cache.js       TTL cache with coalescing and size cap
 lib/stealth.js     browser identity and request pacing
 lib/http.js        fetch client with retries and backoff
-lib/response.js    JSON, CORS and CDN cache headers
+lib/response.js    JSON, HTML, CORS and CDN cache headers
 lib/soundcloud.js  SoundCloud data client and object shaping
 lib/lrclib.js      lrclib lyrics client
 ```
