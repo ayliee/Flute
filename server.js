@@ -181,13 +181,9 @@ export async function handler(req, res) {
   const url = new URL(req.url, 'http://localhost')
   try {
     if (req.method === 'OPTIONS') return sendOptions(res)
-    const wantsHtml = /text\/html/.test(req.headers.accept ?? '')
     const isDocs = url.pathname === '/' || url.pathname === '/docs'
-    if (req.method === 'GET' && isDocs && wantsHtml) {
+    if (req.method === 'GET' && isDocs) {
       return sendHtml(res, docsPage(baseUrl(req)), 200, CDN.medium)
-    }
-    if (req.method === 'GET' && url.pathname === '/docs') {
-      return sendJson(res, indexJson(), 200, CDN.day)
     }
     const entry = req.method === 'GET' ? routes.get(url.pathname) : null
     if (!entry) return sendError(res, 'Route not found', 404)

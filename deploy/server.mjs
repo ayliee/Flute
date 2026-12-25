@@ -1,6 +1,6 @@
 // API server and route table
 import http from 'node:http'
-import { URL, fileURLToPath } from 'node:url'
+import { URL } from 'node:url'
 import {
   searchTracks, searchUsers, searchAlbums, searchPlaylists,
   resolve, artistId,
@@ -181,13 +181,9 @@ export async function handler(req, res) {
   const url = new URL(req.url, 'http://localhost')
   try {
     if (req.method === 'OPTIONS') return sendOptions(res)
-    const wantsHtml = /text\/html/.test(req.headers.accept ?? '')
     const isDocs = url.pathname === '/' || url.pathname === '/docs'
-    if (req.method === 'GET' && isDocs && wantsHtml) {
+    if (req.method === 'GET' && isDocs) {
       return sendHtml(res, docsPage(baseUrl(req)), 200, CDN.medium)
-    }
-    if (req.method === 'GET' && url.pathname === '/docs') {
-      return sendJson(res, indexJson(), 200, CDN.day)
     }
     const entry = req.method === 'GET' ? routes.get(url.pathname) : null
     if (!entry) return sendError(res, 'Route not found', 404)
@@ -202,12 +198,7 @@ export function createServer() {
   return http.createServer(handler)
 }
 
-function isMainModule() {
-  if (!process.argv[1]) return false
-  return fileURLToPath(import.meta.url) === process.argv[1]
-}
-
 const PORT = Number(process.env.PORT) || 3000
-if (isMainModule()) {
-  createServer().listen(PORT, '0.0.0.0', () => console.log(`API listening on http://localhost:${PORT}`))
-}
+createServer().listen(PORT, '0.0.0.0', () => console.log(`Flute API listening on port ${PORT}`))
+
+export default handler

@@ -4,6 +4,8 @@
 
 Flute scrapes SoundCloud for tracks, artists, albums and playlists, resolves playable stream URLs and waveforms, and attaches plain and time synced LRC lyrics from lrclib. One call to `/api/player` returns everything a music player needs. Open CORS, no API key, cached at the edge.
 
+**Live instance: [flute-api.vercel.app](https://flute-api.vercel.app)** with the full interactive documentation at the root and a JSON endpoint index at [/api](https://flute-api.vercel.app/api).
+
 When hosted on Vercel the root URL serves a complete interactive documentation page with integration guides for web apps, Discord bots, Python and anything else.
 
 ## Credits
@@ -45,8 +47,9 @@ Or import the GitHub repo at vercel.com. Vercel detects `vercel.json` and the `a
 
 | Path | Purpose |
 | ---- | ------- |
-| `/` | Interactive documentation page in browsers, JSON index otherwise |
+| `/` | Interactive documentation page |
 | `/docs` | Documentation page |
+| `/api` | JSON endpoint index |
 | `/health` | Health check with cache stats |
 | `/api/search?q=&type=tracks,users,albums,playlists&limit=&offset=` | Search SoundCloud |
 | `/api/resolve?url=` | Resolve any SoundCloud URL to track, artist or playlist |
@@ -70,7 +73,7 @@ Artist endpoints accept a numeric `id` or a profile `url`.
 ## Structure
 
 ```
-server.js          route table, request handler, content negotiation, local listener
+server.js          route table, request handler, docs page routing, local listener
 api/index.js       Vercel serverless entrypoint
 lib/docs.js        self contained documentation page
 lib/config.js      cache lifetimes
