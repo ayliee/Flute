@@ -48,7 +48,7 @@ The repo is Vercel ready. No build step and no dependencies. Import the GitHub r
 
 - Every response carries `cache-control` with `s-maxage` and `stale-while-revalidate`, plus `vercel-cdn-cache-control`. On Vercel the edge CDN serves repeat requests without ever invoking the function.
 - An in memory TTL cache holds results per warm instance, with LRU eviction, a size cap and request coalescing so identical concurrent requests trigger a single upstream call.
-- Outbound calls go through a queue per host with at most six requests in flight, served first in first out. Failed attempts retry with backoff, and a request does not hold a slot while it waits to retry. Calls to SoundCloud use a stable browser identity per instance.
+- Outbound calls go through a queue per host with at most six requests in flight, served first in first out. Failed attempts retry with backoff, and a request does not hold a slot while it waits to retry. Calls to SoundCloud use one fixed browser identity.
 - Each client gets `RATE_LIMIT` requests per `RATE_WINDOW_SECONDS` (default 60 per minute). `/api/player` and `/api/enrich` cost 5 requests, other routes cost 1. Over the limit the response is a 429 with `Retry-After`. The docs page, `/api` and `/health` are never limited. Responses served from the CDN never reach the function, so they do not count.
 - The SoundCloud client id is scraped once, cached for an hour, and refreshed automatically when rejected.
 - Stream URLs are signed and expire after roughly an hour, so stream and player responses use short cache lifetimes on purpose.
