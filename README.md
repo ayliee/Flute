@@ -30,7 +30,7 @@ Open http://localhost:3000 in a browser for the docs page.
 | `PUBLIC_URL` | unset | Base URL written into the docs examples. Without it the URL comes from the request `Host` header, checked against a safe pattern |
 | `RATE_LIMIT` | `60` | Requests each client may make per window. `0` turns the limit off |
 | `RATE_WINDOW_SECONDS` | `60` | Length of the rate limit window in seconds |
-| `TRUST_PROXY` | unset | Set to `1` behind a proxy such as Vercel. Clients are then identified by the first `X-Forwarded-For` address. Leave it unset otherwise, because anyone can send that header |
+| `TRUST_PROXY` | unset | Set to `1` behind one reverse proxy such as nginx. Clients are then identified by the last `X-Forwarded-For` address. Leave it unset otherwise, because anyone can send that header. Not needed on Vercel: when its `VERCEL` system variable is present, Flute reads `x-real-ip` |
 
 ## Tests
 

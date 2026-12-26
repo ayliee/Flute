@@ -2,6 +2,9 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from '../lib/app.mjs'
 
+// These cases choose the platform themselves, even when the suite runs on Vercel
+delete process.env.VERCEL
+
 const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms))
 
 async function start(options) {
@@ -49,12 +52,40 @@ test('player and enrich cost five points each', async () => {
   }
 })
 
-test('TRUST_PROXY keys each client by its first forwarded address', async () => {
+test('TRUST_PROXY keys each client by the last forwarded address, so a faked first one changes nothing', async () => {
   const { base, close } = await start({ rate: { points: 1, windowMs: 60_000 }, trustProxy: true })
   try {
     assert.equal((await bad(base, { 'x-forwarded-for': '1.1.1.1, 9.9.9.9' })).status, 400)
-    assert.equal((await bad(base, { 'x-forwarded-for': '1.1.1.1' })).status, 429)
-    assert.equal((await bad(base, { 'x-forwarded-for': '2.2.2.2' })).status, 400)
+    assert.equal((await bad(base, { 'x-forwarded-for': '2.2.2.2, 9.9.9.9' })).status, 429)
+    assert.equal((await bad(base, { 'x-forwarded-for': '1.1.1.1, 8.8.8.8' })).status, 400)
+  } finally {
+    await close()
+  }
+})
+
+test('on Vercel each client is keyed by x-real-ip, with or without TRUST_PROXY', async () => {
+  process.env.VERCEL = '1'
+  try {
+    for (const trustProxy of [false, true]) {
+      const { base, close } = await start({ rate: { points: 1, windowMs: 60_000 }, trustProxy })
+      try {
+        assert.equal((await bad(base, { 'x-real-ip': '1.1.1.1', 'x-forwarded-for': '5.5.5.5' })).status, 400)
+        assert.equal((await bad(base, { 'x-real-ip': '1.1.1.1', 'x-forwarded-for': '6.6.6.6' })).status, 429)
+        assert.equal((await bad(base, { 'x-real-ip': '2.2.2.2' })).status, 400)
+      } finally {
+        await close()
+      }
+    }
+  } finally {
+    delete process.env.VERCEL
+  }
+})
+
+test('a missing proxy header falls back to the socket address', async () => {
+  const { base, close } = await start({ rate: { points: 1, windowMs: 60_000 }, trustProxy: true })
+  try {
+    assert.equal((await bad(base)).status, 400)
+    assert.equal((await bad(base)).status, 429)
   } finally {
     await close()
   }
