@@ -14,11 +14,31 @@ Flute was made by **Ayle**, provided by **AeroX Development**.
 
 ## Run locally
 
+Requires Node.js 22 or newer.
+
 ```
 node server.mjs
 ```
 
-Set the port with `PORT=8080 node server.mjs`. Open http://localhost:3000 in a browser for the docs page.
+Open http://localhost:3000 in a browser for the docs page.
+
+## Configuration
+
+| Variable | Default | Purpose |
+| -------- | ------- | ------- |
+| `PORT` | `3000` | Port the local server listens on, for example `PORT=8080 node server.mjs` |
+| `PUBLIC_URL` | unset | Base URL written into the docs examples. Without it the URL comes from the request `Host` header, checked against a safe pattern |
+| `RATE_LIMIT` | `60` | Requests each client may make per window. `0` turns the limit off |
+| `RATE_WINDOW_SECONDS` | `60` | Length of the rate limit window in seconds |
+| `TRUST_PROXY` | unset | Set to `1` behind a proxy such as Vercel. Clients are then identified by the first `X-Forwarded-For` address. Leave it unset otherwise, because anyone can send that header |
+
+## Tests
+
+```
+npm test
+```
+
+The suite uses `node:test` and mocks every upstream call, so it never touches SoundCloud or lrclib. It covers routing, validation, the lyrics title rules, the client id fallback, the request queue, the rate limit and the artwork sizes.
 
 ## Deploy to Vercel
 
@@ -28,7 +48,8 @@ The repo is Vercel ready. No build step and no dependencies. Import the GitHub r
 
 - Every response carries `cache-control` with `s-maxage` and `stale-while-revalidate`, plus `vercel-cdn-cache-control`. On Vercel the edge CDN serves repeat requests without ever invoking the function.
 - An in memory TTL cache holds results per warm instance, with LRU eviction, a size cap and request coalescing so identical concurrent requests trigger a single upstream call.
-- Outbound calls are paced with small randomized gaps, retry with backoff on 429 and server errors, and use a stable browser identity per instance.
+- Outbound calls go through a queue per host with at most six requests in flight, served first in first out. Failed attempts retry with backoff, and a request does not hold a slot while it waits to retry. Calls to SoundCloud use a stable browser identity per instance.
+- Each client gets `RATE_LIMIT` requests per `RATE_WINDOW_SECONDS` (default 60 per minute). `/api/player` and `/api/enrich` cost 5 requests, other routes cost 1. Over the limit the response is a 429 with `Retry-After`. The docs page, `/api` and `/health` are never limited. Responses served from the CDN never reach the function, so they do not count.
 - The SoundCloud client id is scraped once, cached for an hour, and refreshed automatically when rejected.
 - Stream URLs are signed and expire after roughly an hour, so stream and player responses use short cache lifetimes on purpose.
 
@@ -62,21 +83,24 @@ Artist endpoints accept a numeric `id` or a profile `url`. List endpoints return
 ## Structure
 
 ```
-server.mjs         route table, request handler, docs page routing, listens on PORT
+server.mjs         entry point, listens on PORT and exports the handler for Vercel
+lib/app.mjs        route table, request handler and rate limit wiring
 lib/docs.mjs       self contained documentation page
-lib/config.mjs     cache lifetimes
+lib/config.mjs     cache lifetimes, rate limit and proxy settings
 lib/cache.mjs      TTL cache with coalescing and size cap
-lib/stealth.mjs    browser identity and request pacing
+lib/ratelimit.mjs  fixed window rate limit with bounded memory
+lib/stealth.mjs    browser identity and the per host request queue
 lib/http.mjs       fetch client with retries and backoff
 lib/response.mjs   JSON, HTML, CORS and CDN cache headers
 lib/soundcloud.mjs SoundCloud data client and object shaping
 lib/lrclib.mjs     lrclib lyrics client
 lib/errors.mjs     errors that are safe to show to API callers
+test/              node:test suites with mocked upstream calls
 ```
 
 ## Errors
 
-Failures return `{ "error": "message" }` with a meaningful status: 400 for bad input, 403 for DRM streams, 404 when something does not exist, 405 for unsupported methods, 429 and 502 and 504 for upstream trouble, 500 for anything unexpected.
+Failures return `{ "error": "message" }` with a meaningful status: 400 for bad input, 403 for DRM streams, 404 when something does not exist, 405 for unsupported methods, 429 when a client is over Flute's rate limit or SoundCloud is rate limiting (`Retry-After` says when to try again), 502 and 504 for upstream trouble, 500 for anything unexpected.
 
 ## Notes
 
