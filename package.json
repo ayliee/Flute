@@ -12,5 +12,22 @@
   "engines": {
     "node": ">=22"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "author": "Ayle, AeroX Development",
+  "homepage": "https://github.com/ayliee/Flute#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ayliee/Flute.git"
+  },
+  "bugs": {
+    "url": "https://github.com/ayliee/Flute/issues"
+  },
+  "keywords": [
+    "soundcloud",
+    "api",
+    "lyrics",
+    "lrclib",
+    "music",
+    "vercel"
+  ]
 }

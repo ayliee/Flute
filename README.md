@@ -2,25 +2,34 @@
 
 > Free SoundCloud music API with live and synced lyrics. Pure JavaScript, zero dependencies, Vercel ready.
 
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fayliee%2FFlute)
+
 Flute scrapes SoundCloud for tracks, artists, albums and playlists, resolves playable stream URLs and waveforms, and attaches plain and time synced LRC lyrics from lrclib. One call to `/api/player` returns everything a music player needs. Open CORS, no API key, cached at the edge.
 
 **Live instance: [flute-api.vercel.app](https://flute-api.vercel.app)** with the full interactive documentation at the root and a JSON endpoint index at [/api](https://flute-api.vercel.app/api).
 
 When hosted on Vercel the root URL serves a complete interactive documentation page with integration guides for web apps, Discord bots, Python and anything else.
 
-## Credits
+## Install and run
 
-Flute was made by **Ayle**, provided by **AeroX Development**.
-
-## Run locally
-
-Requires Node.js 22 or newer.
+You need Node.js 22 or newer. Flute has no dependencies, so there is nothing to install.
 
 ```
-node server.mjs
+git clone https://github.com/ayliee/Flute.git
+cd Flute
+npm start
 ```
 
-Open http://localhost:3000 in a browser for the docs page.
+Open http://localhost:3000 in a browser for the docs page, or http://localhost:3000/api for the JSON endpoint index. Change the port with `PORT=8080 npm start`.
+
+## Use it
+
+```
+curl "http://localhost:3000/api/search?q=coldplay&limit=5"
+curl "http://localhost:3000/api/player?id=2444399448"
+```
+
+Responses are JSON with open CORS, so a browser app can call Flute directly. `/api/player` returns everything a player needs in one call and accepts either `id` or `url`. Stream URLs expire after about an hour, so fetch them fresh rather than storing them.
 
 ## Configuration
 
@@ -42,7 +51,7 @@ The suite uses `node:test` and mocks every upstream call, so it never touches So
 
 ## Deploy to Vercel
 
-The repo is Vercel ready. No build step and no dependencies. Import the GitHub repo at vercel.com and choose **node** as the Framework Preset. `server.mjs` is detected as the server entrypoint and every request is routed to it, so the root URL immediately shows the full documentation page. That is exactly how the live instance at [flute-api.vercel.app](https://flute-api.vercel.app) runs.
+The repo is Vercel ready. No build step and no dependencies. Click the Deploy with Vercel button at the top, or import the GitHub repo at vercel.com and choose **node** as the Framework Preset. `server.mjs` is detected as the server entrypoint and every request is routed to it, so the root URL immediately shows the full documentation page. That is exactly how the live instance at [flute-api.vercel.app](https://flute-api.vercel.app) runs.
 
 ## Caching and rate limits
 
@@ -104,5 +113,16 @@ Failures return `{ "error": "message" }` with a meaningful status: 400 for bad i
 
 ## Notes
 
-Scraping SoundCloud may conflict with its terms of service; use this project
+Flute is unofficial and not affiliated with SoundCloud or lrclib. Scraping SoundCloud may conflict with its terms of service; use this project
 for personal, educational, and research purposes only.
+
+## Contributing
+
+Issues and pull requests are welcome. Run `npm test` before opening a pull request, and keep Flute free of runtime dependencies.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
+
+Made by Ayle, provided by AeroX Development
+
