@@ -12,7 +12,8 @@ import { searchLyrics, getLyrics } from './lib/lrclib.mjs'
 import { sendJson, sendHtml, sendError, sendOptions } from './lib/response.mjs'
 import { docsPage } from './lib/docs.mjs'
 import { cacheStats } from './lib/cache.mjs'
-import { CDN } from './lib/config.mjs'
+import { CDN, RATE, TRUST_PROXY } from './lib/config.mjs'
+import { createLimiter } from './lib/ratelimit.mjs'
 import { HttpError } from './lib/errors.mjs'
 
 function clampInt(value, min, max, fallback) {
@@ -190,12 +191,33 @@ function cdnFor(data, fallback) {
   return fallback
 }
 
+const EXEMPT = new Set(['/', '/docs', '/api', '/health', '/api/health'])
+const HEAVY = new Set(['/api/player', '/api/enrich'])
+const limiter = RATE.points > 0 ? createLimiter(RATE) : null
+
+function clientKey(req) {
+  if (TRUST_PROXY) {
+    const forwarded = String(req.headers['x-forwarded-for'] ?? '').split(',')[0].trim()
+    if (forwarded) return forwarded.slice(0, 64)
+  }
+  return req.socket.remoteAddress ?? 'unknown'
+}
+
 export async function handler(req, res) {
   try {
     if (req.method === 'OPTIONS') return sendOptions(res)
     if (req.method !== 'GET' && req.method !== 'HEAD') return sendError(res, 'Method not allowed', 405)
     // Prefixing the origin keeps paths like // from being read as a hostname
     const url = new URL(`http://localhost${req.url.startsWith('/') ? req.url : '/'}`)
+    if (limiter && !EXEMPT.has(url.pathname)) {
+      const verdict = limiter.take(clientKey(req), HEAVY.has(url.pathname) ? 5 : 1)
+      if (!verdict.allowed) {
+        return sendError(res, 'Rate limit exceeded, try again later', 429, {
+          'retry-after': String(verdict.retryAfter),
+          'access-control-expose-headers': 'Retry-After'
+        })
+      }
+    }
     if (url.pathname === '/' || url.pathname === '/docs') {
       return sendHtml(res, docsPage(baseUrl(req)), 200, CDN.medium)
     }
