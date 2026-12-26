@@ -120,3 +120,12 @@ test('playlist artwork gets the same two sizes', async () => {
   assert.equal(results[0].artwork, 'https://i1.sndcdn.com/artworks-p-t500x500.jpg')
   assert.equal(results[0].artworkHd, 'https://i1.sndcdn.com/artworks-p-t1080x1080.jpg')
 })
+
+test('the endpoint index shows the paging parameter each list takes', async () => {
+  const { endpoints } = await (await fetch(`${base}/api`)).json()
+  const find = (path) => endpoints.find(e => e.startsWith(`GET ${path}?`))
+  for (const path of ['/api/track/comments', '/api/artist/tracks', '/api/artist/playlists', '/api/artist/likes']) {
+    assert.match(find(path), /&cursor=$/, path)
+  }
+  assert.match(find('/api/search'), /&offset=$/)
+})
